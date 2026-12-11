@@ -37,7 +37,7 @@ Disse bestemmer hvilken versjon av de felles workflowene applikasjonene bruker. 
 `nais/docker-build-push` gir hvert image en tag med byggetidspunkt og kort commit-SHA:
 
 ```text
-europe-north1-docker.pkg.dev/<prosjekt>/team-researchops/reops-innblikk-frontend:2026.11.27-10.15-a1b2c3d
+europe-north1-docker.pkg.dev/<prosjekt>/team-researchops/innblikk-frontend:2026.11.27-10.15-a1b2c3d
 ```
 
 Vi bruker ikke image-taggen direkte. En tag er bare et navn, og den kan i prinsippet flyttes til et annet image.
