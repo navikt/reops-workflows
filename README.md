@@ -32,7 +32,8 @@ Deployer et image med `nais/deploy` og venter til de nye podene er klare.
 
 | Input | Beskrivelse |
 |---|---|
-| `cluster` | `dev-gcp` eller `prod-gcp`. Brukes også som navn på GitHub-environment |
+| `cluster` | `dev-gcp` eller `prod-gcp` |
+| `environment` | GitHub-environment med beskyttelsesregler og deploy-historikk. Standard er clusternavnet. Sett den når to apper i samme cluster trenger ulike regler, for eksempel `test` og `dev-gcp` |
 | `manifest` | Sti til Nais-manifestet |
 | `ref` | Commiten manifestet hentes fra. Standard er commiten som startet workflowen |
 | `image` | Image som skal deployes |

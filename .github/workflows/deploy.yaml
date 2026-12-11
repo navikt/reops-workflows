@@ -4,9 +4,13 @@ on:
   workflow_call:
     inputs:
       cluster:
-        description: dev-gcp or prod-gcp. Also used as the GitHub environment name.
+        description: dev-gcp or prod-gcp
         type: string
         required: true
+      environment:
+        description: GitHub environment for protection rules and deployment history. Defaults to the cluster name.
+        type: string
+        default: ''
       manifest:
         type: string
         required: true
@@ -24,10 +28,10 @@ on:
 
 jobs:
   deploy:
-    name: Deploy to ${{ inputs.cluster }}
+    name: Deploy to ${{ inputs.environment || inputs.cluster }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    environment: ${{ inputs.cluster }}
+    environment: ${{ inputs.environment || inputs.cluster }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
