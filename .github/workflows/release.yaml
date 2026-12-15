@@ -1,0 +1,46 @@
+name: Release
+
+# Builds the triggering commit and deploys the image to prod.
+# The prod deploy tags the commit as release-<timestamp>, which refresh and rollback read.
+# For apps where dev should get every release before prod, use release-dev-prod.yaml.
+# Callers run CI before this workflow and own the concurrency group.
+on:
+  workflow_call:
+    inputs:
+      prod-manifest:
+        description: Nais manifest for prod-gcp
+        type: string
+        required: true
+      runner:
+        description: Runner for the image build
+        type: string
+        default: ubuntu-latest
+      build-args:
+        type: string
+        default: ''
+
+jobs:
+  build:
+    name: Build
+    uses: $/.github/workflows/build.yaml
+    permissions:
+      contents: read
+      packages: read
+      id-token: write
+    with:
+      runner: ${{ inputs.runner }}
+      build-args: ${{ inputs.build-args }}
+
+  deploy-prod:
+    name: Deploy prod
+    needs: build
+    uses: $/.github/workflows/deploy.yaml
+    permissions:
+      contents: write
+      id-token: write
+    with:
+      cluster: prod-gcp
+      manifest: ${{ inputs.prod-manifest }}
+      ref: ${{ needs.build.outputs.source-sha }}
+      image: ${{ needs.build.outputs.image }}
+      source-sha: ${{ needs.build.outputs.source-sha }}

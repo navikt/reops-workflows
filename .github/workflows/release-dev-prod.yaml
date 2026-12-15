@@ -1,0 +1,63 @@
+name: Release to dev and prod
+
+# Builds the triggering commit once and deploys the same image to dev and then prod.
+# For apps where dev is used for testing branches, use release.yaml, so a merge does not replace the branch.
+# The prod deploy tags the commit as release-<timestamp>, which refresh and rollback read.
+# Callers run CI before this workflow and own the concurrency group.
+on:
+  workflow_call:
+    inputs:
+      dev-manifest:
+        description: Nais manifest for dev-gcp
+        type: string
+        required: true
+      prod-manifest:
+        description: Nais manifest for prod-gcp
+        type: string
+        required: true
+      runner:
+        description: Runner for the image build
+        type: string
+        default: ubuntu-latest
+      build-args:
+        type: string
+        default: ''
+
+jobs:
+  build:
+    name: Build
+    uses: $/.github/workflows/build.yaml
+    permissions:
+      contents: read
+      packages: read
+      id-token: write
+    with:
+      runner: ${{ inputs.runner }}
+      build-args: ${{ inputs.build-args }}
+
+  deploy-dev:
+    name: Deploy dev
+    needs: build
+    uses: $/.github/workflows/deploy.yaml
+    permissions:
+      contents: read
+      id-token: write
+    with:
+      cluster: dev-gcp
+      manifest: ${{ inputs.dev-manifest }}
+      ref: ${{ needs.build.outputs.source-sha }}
+      image: ${{ needs.build.outputs.image }}
+
+  deploy-prod:
+    name: Deploy prod
+    needs: [build, deploy-dev]
+    uses: $/.github/workflows/deploy.yaml
+    permissions:
+      contents: write
+      id-token: write
+    with:
+      cluster: prod-gcp
+      manifest: ${{ inputs.prod-manifest }}
+      ref: ${{ needs.build.outputs.source-sha }}
+      image: ${{ needs.build.outputs.image }}
+      source-sha: ${{ needs.build.outputs.source-sha }}

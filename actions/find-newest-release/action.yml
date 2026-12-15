@@ -1,0 +1,34 @@
+name: Find newest release
+description: >-
+  Finds the newest release-* tag in the checked-out repository's origin.
+  Outputs nothing when there are no release tags. Run after actions/checkout.
+outputs:
+  tag:
+    description: Newest release tag. Empty when there are no release tags.
+    value: ${{ steps.find.outputs.tag }}
+  sha:
+    description: Commit the newest release tag points to. Empty when there are no release tags.
+    value: ${{ steps.find.outputs.sha }}
+runs:
+  using: composite
+  steps:
+    - name: Find newest release tag
+      id: find
+      # bash in a composite action runs with pipefail, so a failed git ls-remote stops the job instead of looking like "no tags".
+      shell: bash
+      run: |
+        # The timestamp in release-YYYYMMDD-HHMMSS sorts alphabetically in time order.
+        # tail reads the whole list, so sort is not cut off when there are many tags.
+        TAG="$(git ls-remote --tags --refs origin 'release-*' | cut -f2 | sed 's|^refs/tags/||' | sort | tail -n1)"
+        if [ -z "$TAG" ]; then
+          echo "::notice::No release tag yet."
+          exit 0
+        fi
+        git fetch --quiet --depth=1 origin "refs/tags/$TAG:refs/tags/$TAG"
+        # Release tags are annotated and have their own SHA. ^{commit} gives the commit they point to.
+        SHA="$(git rev-parse "${TAG}^{commit}")"
+        echo "Newest release: $TAG ($SHA)"
+        {
+          echo "tag=$TAG"
+          echo "sha=$SHA"
+        } >> "$GITHUB_OUTPUT"

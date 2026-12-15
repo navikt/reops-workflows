@@ -1,0 +1,45 @@
+name: Read release tag
+description: >-
+  Reads the commit and the image with digest from a release tag in the checked-out repository's origin.
+  Fails when the tag does not exist or is not a release tag. Run after actions/checkout.
+inputs:
+  tag:
+    description: Release tag, for example release-20261127-101500
+    required: true
+outputs:
+  sha:
+    description: Commit the tag points to
+    value: ${{ steps.read.outputs.sha }}
+  image:
+    description: Image reference with digest, from the tag message
+    value: ${{ steps.read.outputs.image }}
+runs:
+  using: composite
+  steps:
+    - name: Read commit and image from tag
+      id: read
+      shell: bash
+      env:
+        TAG: ${{ inputs.tag }}
+      run: |
+        if [[ "$TAG" != release-* ]] || ! git check-ref-format "refs/tags/$TAG"; then
+          echo "::error::Not a release tag: $TAG"
+          exit 1
+        fi
+        if ! git fetch --quiet --depth=1 origin "refs/tags/$TAG:refs/tags/$TAG"; then
+          echo "::error::Tag not found: $TAG"
+          exit 1
+        fi
+        # Release tags are annotated and have their own SHA. ^{commit} gives the commit they point to.
+        SHA="$(git rev-parse "${TAG}^{commit}")"
+        # The tag message is the image reference with digest, written by deploy.yaml.
+        IMAGE="$(git tag --list "$TAG" --format='%(contents:subject)')"
+        if [[ "$IMAGE" != *@sha256:* ]]; then
+          echo "::error::Tag $TAG has no image with digest in its message"
+          exit 1
+        fi
+        echo "$TAG: $IMAGE ($SHA)"
+        {
+          echo "sha=$SHA"
+          echo "image=$IMAGE"
+        } >> "$GITHUB_OUTPUT"
