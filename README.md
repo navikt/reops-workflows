@@ -19,12 +19,12 @@ Bygger commiten som startet workflowen, deployer imaget og lager en release-tag 
 
 `release.yaml` deployer bare til prod. Bruk den når dev brukes til å teste brancher, slik at en merge ikke overskriver det som testes. `release-dev-prod.yaml` deployer det samme imaget til dev og så prod, så dev blir en sjekk før prod.
 
-| Input | Beskrivelse |
-|---|---|
-| `dev-manifest` | Nais-manifest for `dev-gcp`. Bare i `release-dev-prod.yaml` |
-| `prod-manifest` | Nais-manifest for `prod-gcp` |
-| `runner` | Runner for bygget. Standard er `ubuntu-latest` |
-| `build-args` | Ekstra build-args, én per linje |
+| Input           | Beskrivelse                                                 |
+| --------------- | ----------------------------------------------------------- |
+| `dev-manifest`  | Nais-manifest for `dev-gcp`. Bare i `release-dev-prod.yaml` |
+| `prod-manifest` | Nais-manifest for `prod-gcp`                                |
+| `runner`        | Runner for bygget. Standard er `ubuntu-latest`              |
+| `build-args`    | Ekstra build-args, én per linje                             |
 
 Kalleren må gi `contents: write`, `packages: read` og `id-token: write`.
 
@@ -34,12 +34,12 @@ Bygger koden i den nyeste release-taggen på nytt uten lagcache og deployer den,
 
 `refresh.yaml` deployer bare til prod. Bruk den når dev brukes til å teste brancher, slik at den nattlige kjøringen ikke overskriver det som testes. `refresh-dev-prod.yaml` deployer til dev og så prod.
 
-| Input | Beskrivelse |
-|---|---|
-| `dev-manifest` | Nais-manifest for `dev-gcp`. Bare i `refresh-dev-prod.yaml` |
-| `prod-manifest` | Nais-manifest for `prod-gcp` |
-| `runner` | Runner for bygget. Standard er `ubuntu-latest` |
-| `build-args` | Ekstra build-args, én per linje |
+| Input           | Beskrivelse                                                 |
+| --------------- | ----------------------------------------------------------- |
+| `dev-manifest`  | Nais-manifest for `dev-gcp`. Bare i `refresh-dev-prod.yaml` |
+| `prod-manifest` | Nais-manifest for `prod-gcp`                                |
+| `runner`        | Runner for bygget. Standard er `ubuntu-latest`              |
+| `build-args`    | Ekstra build-args, én per linje                             |
 
 Kalleren må gi `contents: read`, `packages: read` og `id-token: write`.
 
@@ -49,11 +49,11 @@ Deployer imaget i en valgt release-tag på nytt. Prod-deployen lager en ny relea
 
 `rollback.yaml` deployer bare til prod. `rollback-dev-prod.yaml` deployer til dev og prod samtidig, så en feil i dev stopper ikke rollback av prod.
 
-| Input | Beskrivelse |
-|---|---|
-| `tag` | Release-taggen det skal rulles tilbake til |
-| `dev-manifest` | Nais-manifest for `dev-gcp`. Bare i `rollback-dev-prod.yaml` |
-| `prod-manifest` | Nais-manifest for `prod-gcp` |
+| Input           | Beskrivelse                                                  |
+| --------------- | ------------------------------------------------------------ |
+| `tag`           | Release-taggen det skal rulles tilbake til                   |
+| `dev-manifest`  | Nais-manifest for `dev-gcp`. Bare i `rollback-dev-prod.yaml` |
+| `prod-manifest` | Nais-manifest for `prod-gcp`                                 |
 
 Kalleren må gi `contents: write` og `id-token: write`.
 
@@ -61,13 +61,13 @@ Kalleren må gi `contents: write` og `id-token: write`.
 
 Bygger et image med `nais/docker-build-push` og pusher det til Nais-registeret.
 
-| Input | Beskrivelse |
-|---|---|
-| `ref` | Branch, tag eller commit som skal bygges. Standard er commiten som startet workflowen |
-| `push` | Push imaget. Sett til `false` i CI for bare å sjekke at imaget bygger. Standard er `true` |
-| `runner` | Runner for bygget. Standard er `ubuntu-latest` |
-| `fresh` | Bygg uten lagcache, slik at oppdaterte base-images og pakker kommer med |
-| `build-args` | Ekstra build-args, én per linje. `GIT_SHA` settes automatisk |
+| Input        | Beskrivelse                                                                               |
+| ------------ | ----------------------------------------------------------------------------------------- |
+| `ref`        | Branch, tag eller commit som skal bygges. Standard er commiten som startet workflowen     |
+| `push`       | Push imaget. Sett til `false` i CI for bare å sjekke at imaget bygger. Standard er `true` |
+| `runner`     | Runner for bygget. Standard er `ubuntu-latest`                                            |
+| `fresh`      | Bygg uten lagcache, slik at oppdaterte base-images og pakker kommer med                   |
+| `build-args` | Ekstra build-args, én per linje. `GIT_SHA` settes automatisk                              |
 
 Outputs: `image` (med digest når imaget er pushet) og `source-sha`.
 
@@ -79,14 +79,14 @@ Kalleren må gi `contents: read`, `packages: read` og `id-token: write`, også n
 
 Deployer et image med `nais/deploy` og venter til de nye podene er klare.
 
-| Input | Beskrivelse |
-|---|---|
-| `cluster` | `dev-gcp` eller `prod-gcp` |
+| Input         | Beskrivelse                                                                                                                                                                            |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cluster`     | `dev-gcp` eller `prod-gcp`                                                                                                                                                             |
 | `environment` | GitHub-environment med beskyttelsesregler og deploy-historikk. Standard er clusternavnet. Sett den når to apper i samme cluster trenger ulike regler, for eksempel `test` og `dev-gcp` |
-| `manifest` | Sti til Nais-manifestet |
-| `ref` | Commiten manifestet hentes fra. Standard er commiten som startet workflowen |
-| `image` | Image som skal deployes |
-| `source-sha` | Commiten imaget er bygget fra. Settes den ved deploy til `prod-gcp`, lages en release-tag |
+| `manifest`    | Sti til Nais-manifestet                                                                                                                                                                |
+| `ref`         | Commiten manifestet hentes fra. Standard er commiten som startet workflowen                                                                                                            |
+| `image`       | Image som skal deployes                                                                                                                                                                |
+| `source-sha`  | Commiten imaget er bygget fra. Settes den ved deploy til `prod-gcp`, lages en release-tag                                                                                              |
 
 Etter en vellykket deploy til `prod-gcp` med `source-sha` lages en annotert tag, `release-<tidspunkt>`, på kildecommiten. Tag-meldingen er image-referansen. Den nyeste release-taggen viser hvilken kode som kjører i prod nå, og alle release-taggene til sammen er en historikk over hva som er deployet til prod. Nattlig ombygging bygger den nyeste release-taggen på nytt uten å sende `source-sha`, så den lager ingen ny tag. Rollback deployer imaget i en valgt release-tag og lager en ny tag, slik at nattlig ombygging bygger koden det ble rullet tilbake til. Se [Tagger og images](docs/tagger-og-images.md) for et eksempel.
 
@@ -190,23 +190,17 @@ actionlint kjenner ikke `$/` ennå, så de feilmeldingene må ignoreres:
 go run github.com/rhysd/actionlint/cmd/actionlint@latest -ignore 'is not following the format' -ignore 'because ref is missing' .github/workflows/*.yaml
 ```
 
-## Actions er låst til commit-SHA
+## Versjoner av actions
 
-Actions som workflowene bruker, refereres med full commit-SHA og versjonen som kommentar:
+Nais-actions refereres med full commit-SHA og versjonen som kommentar:
 
 ```yaml
 uses: nais/deploy/actions/deploy@427e29c94d911626a023a76f402f6dcae1f840b7 # v3
 ```
 
-Nais gjør det samme i for eksempel [`nais/docker-build-push`](https://github.com/nais/docker-build-push/blob/main/action.yml).
+Nais gjør det samme i for eksempel [`nais/docker-build-push`](https://github.com/nais/docker-build-push/blob/main/action.yml). Disse actionene logger inn i Nais (`id-token: write`) og deployer, så de skal ikke kunne endres uten at vi merker det. En versjonstag som `@v2` kan flyttes av den som eier actionen, mens en commit-SHA ikke kan endres ([GitHub-dokumentasjon](https://docs.github.com/en/actions/reference/security/secure-use#using-third-party-actions)).
 
-En versjonstag som `@v2` kan flyttes av den som eier actionen, slik at koden bak endres uten at vi merker det. Det har skjedd i praksis: i mars 2025 ble taggene til `tj-actions/changed-files` flyttet til en ondsinnet commit som lekket hemmeligheter. En commit-SHA kan ikke endres ([GitHub-dokumentasjon](https://docs.github.com/en/actions/reference/security/secure-use#using-third-party-actions)).
-
-Det er ekstra viktig her, fordi workflowene har rettigheter til å logge inn i Nais (`id-token: write`) og lage release-tagger (`contents: write`).
-
-Dependabot oppdaterer SHA-en og versjonskommentaren sammen. Den venter tre dager etter en ny versjon før den lager PR, slik at kompromitterte versjoner som regel blir oppdaget og trukket først.
-
-Når du legger til en ny action, slå opp commit-SHA-en for versjonen du vil bruke. Står det en linje som slutter på `^{}`, er det den SHA-en som er commiten:
+Når du legger til en ny Nais-action, slå opp commit-SHA-en for versjonen du vil bruke. Står det en linje som slutter på `^{}`, er det den SHA-en som er commiten:
 
 ```bash
 git ls-remote --tags https://github.com/<eier>/<action> 'v2*'
