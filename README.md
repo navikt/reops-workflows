@@ -171,7 +171,7 @@ git push -f origin v1
 
 ## Actions for release-tagger
 
-Flytene leser release-tagger med to composite actions i `actions/`:
+Flytene leser release-tagger med to composite actions i `.github/actions/`:
 
 - `find-newest-release` finner den nyeste release-taggen og commiten den peker på. Brukes av refresh.
 - `read-release-tag` leser commiten og imaget fra en valgt release-tag, og feiler hvis taggen mangler eller ikke har et image med digest. Brukes av rollback.
@@ -180,7 +180,7 @@ Begge forutsetter at repoet er sjekket ut. De er laget for flytene, ikke for å 
 
 ## Flytene bruker `$/`
 
-Flytene kaller byggeklossene med `$/.github/workflows/...` og actionene med `$/actions/...`. `$/` peker på dette repoet, på samme commit som flyten selv ([GitHub-dokumentasjon](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_iduses)). Dermed bruker `release-dev-prod.yaml@v1.3.0` alltid byggeklossene og actionene fra v1.3.0, uansett hvor `v1` peker.
+Flytene kaller byggeklossene med `$/.github/workflows/...` og actionene med `$/.github/actions/...`. `$/` peker på dette repoet, på samme commit som flyten selv ([GitHub-dokumentasjon](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_iduses)). Dermed bruker `release-dev-prod.yaml@v1.3.0` alltid byggeklossene og actionene fra v1.3.0, uansett hvor `v1` peker.
 
 ## Sjekke workflows lokalt
 
