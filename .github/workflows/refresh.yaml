@@ -1,0 +1,64 @@
+name: Refresh
+
+# Rebuilds the code in the newest release tag without layer cache and deploys it to prod,
+# so patched base images and packages reach prod even when no code is merged.
+# No tag is created, so the newest release tag still points to the same commit.
+# For apps where dev should be refreshed too, use refresh-dev-prod.yaml.
+# Callers schedule this workflow and own the concurrency group.
+on:
+  workflow_call:
+    inputs:
+      prod-manifest:
+        description: Nais manifest for prod-gcp
+        type: string
+        required: true
+      runner:
+        description: Runner for the image build
+        type: string
+        default: ubuntu-latest
+      build-args:
+        type: string
+        default: ''
+
+jobs:
+  resolve:
+    name: Find newest release
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      sha: ${{ steps.release.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: release
+        uses: $/actions/find-newest-release
+
+  build:
+    name: Build
+    needs: resolve
+    # Skipped until the first release has created a tag.
+    if: needs.resolve.outputs.sha != ''
+    uses: $/.github/workflows/build.yaml
+    permissions:
+      contents: read
+      packages: read
+      id-token: write
+    with:
+      ref: ${{ needs.resolve.outputs.sha }}
+      fresh: true
+      runner: ${{ inputs.runner }}
+      build-args: ${{ inputs.build-args }}
+
+  deploy-prod:
+    name: Deploy prod
+    needs: build
+    uses: $/.github/workflows/deploy.yaml
+    permissions:
+      contents: read
+      id-token: write
+    with:
+      cluster: prod-gcp
+      manifest: ${{ inputs.prod-manifest }}
+      ref: ${{ needs.build.outputs.source-sha }}
+      image: ${{ needs.build.outputs.image }}

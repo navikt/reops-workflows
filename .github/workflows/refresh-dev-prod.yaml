@@ -1,0 +1,81 @@
+name: Refresh dev and prod
+
+# Rebuilds the code in the newest release tag without layer cache and deploys it to dev and then prod,
+# so patched base images and packages reach them even when no code is merged.
+# No tag is created, so the newest release tag still points to the same commit.
+# For apps where dev is used for testing branches, use refresh.yaml, so the nightly run does not replace the branch.
+# Callers schedule this workflow and own the concurrency group.
+on:
+  workflow_call:
+    inputs:
+      dev-manifest:
+        description: Nais manifest for dev-gcp
+        type: string
+        required: true
+      prod-manifest:
+        description: Nais manifest for prod-gcp
+        type: string
+        required: true
+      runner:
+        description: Runner for the image build
+        type: string
+        default: ubuntu-latest
+      build-args:
+        type: string
+        default: ''
+
+jobs:
+  resolve:
+    name: Find newest release
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      sha: ${{ steps.release.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: release
+        uses: $/actions/find-newest-release
+
+  build:
+    name: Build
+    needs: resolve
+    # Skipped until the first release has created a tag.
+    if: needs.resolve.outputs.sha != ''
+    uses: $/.github/workflows/build.yaml
+    permissions:
+      contents: read
+      packages: read
+      id-token: write
+    with:
+      ref: ${{ needs.resolve.outputs.sha }}
+      fresh: true
+      runner: ${{ inputs.runner }}
+      build-args: ${{ inputs.build-args }}
+
+  deploy-dev:
+    name: Deploy dev
+    needs: build
+    uses: $/.github/workflows/deploy.yaml
+    permissions:
+      contents: read
+      id-token: write
+    with:
+      cluster: dev-gcp
+      manifest: ${{ inputs.dev-manifest }}
+      ref: ${{ needs.build.outputs.source-sha }}
+      image: ${{ needs.build.outputs.image }}
+
+  deploy-prod:
+    name: Deploy prod
+    needs: [build, deploy-dev]
+    uses: $/.github/workflows/deploy.yaml
+    permissions:
+      contents: read
+      id-token: write
+    with:
+      cluster: prod-gcp
+      manifest: ${{ inputs.prod-manifest }}
+      ref: ${{ needs.build.outputs.source-sha }}
+      image: ${{ needs.build.outputs.image }}
