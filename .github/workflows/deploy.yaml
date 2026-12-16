@@ -45,9 +45,9 @@ jobs:
           RESOURCE: ${{ inputs.manifest }}
           VAR: image=${{ inputs.image }}
 
-      # The newest release tag is the code in prod, and all release tags form the prod history.
-      # Nightly refresh rebuilds the newest one and leaves out source-sha, so it does not add a tag.
-      # Rollback redeploys the image in a tag.
+      # A release tag is an annotated git tag on the commit that was just deployed to prod,
+      # with the deployed image as the tag message. Release and rollback pass source-sha and get a tag.
+      # Refresh deploys the same commit again with a rebuilt image, so it leaves out source-sha and gets no tag.
       - name: Tag release
         if: inputs.cluster == 'prod-gcp' && inputs.source-sha != ''
         env:

@@ -14,7 +14,7 @@ Eksempel: `release-20261127-101500`.
 - Peker på commiten som ble deployet.
 - Tag-meldingen er image-referansen, med digest.
 
-Den nyeste release-taggen viser hvilken kode som kjører i prod nå. Alle release-taggene til sammen er en historikk over releaser og rollbacks til prod. Nattlige ombygginger er ikke med, fordi de ikke endrer koden. Nattlig ombygging bruker den nyeste release-taggen for å finne koden som skal bygges. Rollback bruker en valgt release-tag for å finne imaget som skal deployes.
+Release og rollback lager en release-tag. Nattlig ombygging gjør det ikke, fordi den deployer samme commit på nytt. Den nyeste release-taggen peker derfor alltid på commiten som kjører i prod. Nattlig ombygging bruker den nyeste release-taggen for å finne koden som skal bygges. Rollback bruker en valgt release-tag for å finne imaget som skal deployes.
 
 | Workflow | Leser fra release-tag | Lager ny release-tag |
 |---|---|---|

@@ -88,7 +88,9 @@ Deployer et image med `nais/deploy` og venter til de nye podene er klare.
 | `image`       | Image som skal deployes                                                                                                                                                                |
 | `source-sha`  | Commiten imaget er bygget fra. Settes den ved deploy til `prod-gcp`, lages en release-tag                                                                                              |
 
-Etter en vellykket deploy til `prod-gcp` med `source-sha` lages en annotert tag, `release-<tidspunkt>`, på kildecommiten. Tag-meldingen er image-referansen. Den nyeste release-taggen viser hvilken kode som kjører i prod nå, og alle release-taggene til sammen er en historikk over hva som er deployet til prod. Nattlig ombygging bygger den nyeste release-taggen på nytt uten å sende `source-sha`, så den lager ingen ny tag. Rollback deployer imaget i en valgt release-tag og lager en ny tag, slik at nattlig ombygging bygger koden det ble rullet tilbake til. Se [Tagger og images](docs/tagger-og-images.md) for et eksempel.
+En release-tag er en annotert git-tag, `release-<tidspunkt>`, på en commit som er deployet til prod. Tag-meldingen er imaget som ble deployet. `deploy.yaml` lager taggen etter en vellykket deploy til `prod-gcp`, når kalleren sender `source-sha`.
+
+Release og rollback sender `source-sha` og får en tag. Nattlig ombygging deployer samme commit på nytt med et nytt image, så den sender ikke `source-sha` og får ingen tag. Den nyeste release-taggen peker derfor alltid på commiten som kjører i prod. Se [Tagger og images](docs/tagger-og-images.md) for et eksempel.
 
 Kalleren må gi `id-token: write`, og `contents: write` ved deploy til `prod-gcp`.
 
