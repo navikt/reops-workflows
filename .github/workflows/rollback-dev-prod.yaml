@@ -2,7 +2,7 @@ name: Roll back dev and prod
 
 # Redeploys the exact image recorded in a release tag to dev and prod. They run in parallel,
 # so a problem in dev does not hold back the prod rollback.
-# The prod deploy creates a new release tag, so the nightly refresh keeps the rolled-back code.
+# After the prod deploy, the commit is tagged again, so the nightly refresh keeps the rolled-back code.
 # For apps where dev is used for testing branches, use rollback.yaml.
 # Callers take the tag as a workflow_dispatch input and own the concurrency group.
 on:
@@ -56,11 +56,24 @@ jobs:
     needs: resolve
     uses: $/.github/workflows/deploy.yaml
     permissions:
-      contents: write
+      contents: read
       id-token: write
     with:
       cluster: prod-gcp
       manifest: ${{ inputs.prod-manifest }}
       ref: ${{ needs.resolve.outputs.sha }}
       image: ${{ needs.resolve.outputs.image }}
-      source-sha: ${{ needs.resolve.outputs.sha }}
+
+  tag-release:
+    name: Tag release
+    needs: [resolve, deploy-prod]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: $/.github/actions/tag-release
+        with:
+          sha: ${{ needs.resolve.outputs.sha }}
+          image: ${{ needs.resolve.outputs.image }}

@@ -15,7 +15,7 @@ Repoet må være offentlig. Offentlige repoer, som `innblikk-frontend`, kan bare
 
 ### `release.yaml` og `release-dev-prod.yaml`
 
-Bygger commiten som startet workflowen, deployer imaget og lager en release-tag ved deploy til prod. Kalleren kjører CI før denne.
+Bygger commiten som startet workflowen og deployer imaget. Etter deploy til prod lages en [release-tag](#release-tagger) på commiten. Kalleren kjører CI før denne.
 
 `release.yaml` deployer bare til prod. Bruk den når dev brukes til å teste brancher, slik at en merge ikke overskriver det som testes. `release-dev-prod.yaml` deployer det samme imaget til dev og så prod, så dev blir en sjekk før prod.
 
@@ -45,7 +45,7 @@ Kalleren må gi `contents: read`, `packages: read` og `id-token: write`.
 
 ### `rollback.yaml` og `rollback-dev-prod.yaml`
 
-Deployer imaget i en valgt release-tag på nytt. Prod-deployen lager en ny release-tag, slik at nattlig refresh bygger koden det ble rullet tilbake til.
+Deployer imaget i en valgt release-tag på nytt. Etter deploy til prod lages en ny release-tag på samme commit, slik at nattlig refresh bygger koden det ble rullet tilbake til.
 
 `rollback.yaml` deployer bare til prod. `rollback-dev-prod.yaml` deployer til dev og prod samtidig, så en feil i dev stopper ikke rollback av prod.
 
@@ -86,15 +86,10 @@ Deployer et image med `nais/deploy` og venter til de nye podene er klare.
 | `manifest`    | Sti til Nais-manifestet                                                                                                                                                                |
 | `ref`         | Commiten manifestet hentes fra. Standard er commiten som startet workflowen                                                                                                            |
 | `image`       | Image som skal deployes                                                                                                                                                                |
-| `source-sha`  | Commiten imaget er bygget fra. Settes den ved deploy til `prod-gcp`, lages en release-tag                                                                                              |
 
-En release-tag er en annotert git-tag, `release-<tidspunkt>`, på en commit som er deployet til prod. Tag-meldingen er imaget som ble deployet. `deploy.yaml` lager taggen etter en vellykket deploy til `prod-gcp`, når kalleren sender `source-sha`.
+Kalleren må gi `contents: read` og `id-token: write`.
 
-Release og rollback sender `source-sha` og får en tag. Nattlig ombygging deployer samme commit på nytt med et nytt image, så den sender ikke `source-sha` og får ingen tag. Den nyeste release-taggen peker derfor alltid på commiten som kjører i prod. Se [Tagger og images](docs/tagger-og-images.md) for et eksempel.
-
-Kalleren må gi `id-token: write`, og `contents: write` ved deploy til `prod-gcp`.
-
-`nais/deploy` v3 deployer med `nais apply`, som ignorerer `metadata.annotations` i manifestet ([CLI-dokumentasjon](https://cli.nais.io/nais_apply.html)). Deployen feiler ikke, men annotasjonene blir ikke brukt. Har manifestet annotasjoner, finn en annen løsning før appen tar i bruk `deploy.yaml`.
+`nais/deploy` v3 deployer med `nais apply`. Manifester med `apiVersion` sendes videre som de er, med `metadata.annotations`. Det er bare det nye Nais-formatet uten `apiVersion` som ikke støtter annotasjoner ([CLI-dokumentasjon](https://cli.nais.io/nais_apply.html)).
 
 ## Bruk
 
@@ -160,7 +155,7 @@ jobs:
 
 ## Versjonering
 
-Applikasjonene bruker `@v1`. Taggen `v1` flyttes til nyeste kompatible versjon, så endringer når alle applikasjonene uten en PR i hvert repo. Lag en ny hovedversjon (`v2`) ved endringer som krever endringer hos kallerne.
+Applikasjonene bruker `@v1`. Taggen `v1` flyttes til nyeste kompatible versjon, så endringer når alle applikasjonene uten en PR i hvert repo. Lag en ny hovedversjon (`v2`) ved endringer som krever endringer hos kallerne. Fjerner vi noe som ingen kallere bruker lenger, holder det med en ny `v1.x`.
 
 Etter at en endring er merget til `main`:
 
@@ -171,14 +166,19 @@ git push origin v1.3.0
 git push -f origin v1
 ```
 
-## Actions for release-tagger
+## Release-tagger
 
-Flytene leser release-tagger med to composite actions i `.github/actions/`:
+En release-tag er en annotert git-tag, `release-<tidspunkt>`, på en commit som er deployet til prod. Tag-meldingen er imaget som ble deployet.
 
+Release og rollback har en egen jobb, `tag-release`, som lager taggen etter at prod-deployen er ferdig. Refresh har ingen slik jobb, fordi den deployer samme commit på nytt. Den nyeste release-taggen peker derfor alltid på commiten som kjører i prod. Se [Tagger og images](docs/tagger-og-images.md) for et eksempel.
+
+Flytene bruker tre composite actions i `.github/actions/`:
+
+- `tag-release` lager en release-tag på en commit, med imaget som tag-melding. Feiler hvis imaget ikke har digest. Brukes av release og rollback.
 - `find-newest-release` finner den nyeste release-taggen og commiten den peker på. Brukes av refresh.
 - `read-release-tag` leser commiten og imaget fra en valgt release-tag, og feiler hvis taggen mangler eller ikke har et image med digest. Brukes av rollback.
 
-Begge forutsetter at repoet er sjekket ut. De er laget for flytene, ikke for å brukes direkte fra applikasjonene.
+Alle forutsetter at repoet er sjekket ut. De er laget for flytene, ikke for å brukes direkte fra applikasjonene.
 
 ## Flytene bruker `$/`
 

@@ -10,7 +10,7 @@ En git-tag er et navn som peker på en commit.
 
 Eksempel: `release-20261127-101500`.
 
-- Lages av `deploy.yaml` etter en vellykket deploy til `prod-gcp`, når kalleren sender `source-sha`.
+- Lages av jobben `tag-release` i release- og rollback-flytene, etter en vellykket deploy til `prod-gcp`.
 - Peker på commiten som ble deployet.
 - Tag-meldingen er image-referansen, med digest.
 

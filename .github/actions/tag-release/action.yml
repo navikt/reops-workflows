@@ -1,0 +1,38 @@
+name: Tag release
+description: >-
+  Creates a release tag, release-<timestamp>, on a commit that has been deployed to prod.
+  The tag message is the deployed image, which rollback reads.
+  Expects the repository to be checked out with a token that has contents: write.
+inputs:
+  sha:
+    description: Commit that was deployed
+    required: true
+  image:
+    description: Deployed image, with digest
+    required: true
+outputs:
+  tag:
+    description: The created tag
+    value: ${{ steps.tag.outputs.tag }}
+runs:
+  using: composite
+  steps:
+    - id: tag
+      shell: bash
+      env:
+        SHA: ${{ inputs.sha }}
+        IMAGE: ${{ inputs.image }}
+      run: |
+        # Rollback deploys the image in the tag message, so it must be pinned to a digest.
+        if [[ "$IMAGE" != *@sha256:* ]]; then
+          echo "::error::Image has no digest: $IMAGE"
+          exit 1
+        fi
+        git config user.name "github-actions[bot]"
+        git config user.email "github-actions[bot]@users.noreply.github.com"
+        git fetch --quiet --depth=1 origin "$SHA"
+        TAG="release-$(date -u +%Y%m%d-%H%M%S)"
+        git tag -a "$TAG" "$SHA" -m "$IMAGE"
+        git push --quiet origin "refs/tags/$TAG"
+        echo "Tagged $SHA as $TAG"
+        echo "tag=$TAG" >> "$GITHUB_OUTPUT"

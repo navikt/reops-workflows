@@ -21,10 +21,6 @@ on:
       image:
         type: string
         required: true
-      source-sha:
-        description: Commit the image was built from. When set, a production deploy is tagged as a release.
-        type: string
-        default: ''
 
 jobs:
   deploy:
@@ -36,6 +32,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref }}
+          persist-credentials: false
 
       # Waits until the new pods are ready, and fails if the rollout does not succeed.
       - name: Deploy
@@ -44,19 +41,3 @@ jobs:
           CLUSTER: ${{ inputs.cluster }}
           RESOURCE: ${{ inputs.manifest }}
           VAR: image=${{ inputs.image }}
-
-      # A release tag is an annotated git tag on the commit that was just deployed to prod,
-      # with the deployed image as the tag message. Release and rollback pass source-sha and get a tag.
-      # Refresh deploys the same commit again with a rebuilt image, so it leaves out source-sha and gets no tag.
-      - name: Tag release
-        if: inputs.cluster == 'prod-gcp' && inputs.source-sha != ''
-        env:
-          SOURCE_SHA: ${{ inputs.source-sha }}
-          IMAGE: ${{ inputs.image }}
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git fetch --depth=1 origin "$SOURCE_SHA"
-          TAG="release-$(date -u +%Y%m%d-%H%M%S)"
-          git tag -a "$TAG" "$SOURCE_SHA" -m "$IMAGE"
-          git push origin "$TAG"
