@@ -178,7 +178,7 @@ Taggen får tidspunktet fra deployen, ikke fra når `tag-release` kjører. Feile
 
 Flytene bruker tre composite actions i `.github/actions/`:
 
-- `tag-release` lager en release-tag på en commit, med imaget som tag-melding og deploy-tidspunktet i navnet. Feiler hvis imaget ikke har digest. Finnes taggen allerede på samme commit, gjør den ingenting. Brukes av release og rollback.
+- `tag-release` lager en release-tag på en commit, med imaget som tag-melding og deploy-tidspunktet i navnet. Feiler hvis imaget ikke har digest. Finnes taggen allerede med samme commit og image, gjør den ingenting. Finnes den med en annen commit eller et annet image, feiler den. Brukes av release og rollback.
 - `find-newest-release` finner den nyeste release-taggen og commiten den peker på. Brukes av refresh.
 - `read-release-tag` leser commiten og imaget fra en valgt release-tag, og feiler hvis taggen mangler eller ikke har et image med digest. Brukes av rollback.
 

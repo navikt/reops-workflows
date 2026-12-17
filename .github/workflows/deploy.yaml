@@ -32,6 +32,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: ${{ inputs.environment || inputs.cluster }}
+    # Caps the token even if a caller grants more. id-token is for the Nais deploy.
+    permissions:
+      contents: read
+      id-token: write
     outputs:
       deployed-at: ${{ steps.done.outputs.deployed-at }}
     steps:
