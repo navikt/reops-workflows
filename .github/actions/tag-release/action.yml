@@ -28,7 +28,7 @@ runs:
         DEPLOYED_AT: ${{ inputs.deployed-at }}
       run: |
         # Rollback deploys the image in the tag message, so it must be pinned to a digest.
-        if [[ "$IMAGE" != *@sha256:* ]]; then
+        if [[ ! "$IMAGE" =~ ^[^@[:space:]]+@sha256:[0-9a-f]{64}$ ]]; then
           echo "::error::Image has no digest: $IMAGE"
           exit 1
         fi

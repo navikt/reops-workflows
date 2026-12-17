@@ -32,9 +32,9 @@ runs:
         fi
         # Release tags are annotated and have their own SHA. ^{commit} gives the commit they point to.
         SHA="$(git rev-parse "${TAG}^{commit}")"
-        # The tag message is the image reference with digest, written by deploy.yaml.
+        # The tag message is the image reference with digest, written by the tag-release action.
         IMAGE="$(git tag --list "$TAG" --format='%(contents:subject)')"
-        if [[ "$IMAGE" != *@sha256:* ]]; then
+        if [[ ! "$IMAGE" =~ ^[^@[:space:]]+@sha256:[0-9a-f]{64}$ ]]; then
           echo "::error::Tag $TAG has no image with digest in its message"
           exit 1
         fi
