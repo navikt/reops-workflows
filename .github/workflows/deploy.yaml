@@ -10,17 +10,21 @@ on:
       environment:
         description: GitHub environment for protection rules and deployment history. Defaults to the cluster name.
         type: string
-        default: ''
+        default: ""
       manifest:
         type: string
         required: true
       ref:
         description: Commit to read the manifest from. Defaults to the triggering commit.
         type: string
-        default: ''
+        default: ""
       image:
         type: string
         required: true
+    outputs:
+      deployed-at:
+        description: When the rollout finished, in UTC as YYYYMMDD-HHMMSS
+        value: ${{ jobs.deploy.outputs.deployed-at }}
 
 jobs:
   deploy:
@@ -28,6 +32,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: ${{ inputs.environment || inputs.cluster }}
+    outputs:
+      deployed-at: ${{ steps.done.outputs.deployed-at }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -41,3 +47,11 @@ jobs:
           CLUSTER: ${{ inputs.cluster }}
           RESOURCE: ${{ inputs.manifest }}
           VAR: image=${{ inputs.image }}
+
+      # Records when the deploy finished, for callers that create a release tag.
+      # Setting the time here instead of in the tag-release job ensures that if
+      # that job fails and is rerun, it doesn't tag an outdated release with a
+      # newer time. A newer release could have been deployed in the meantime.
+      - name: Record deploy time
+        id: done
+        run: echo "deployed-at=$(date -u +%Y%m%d-%H%M%S)" >> "$GITHUB_OUTPUT"

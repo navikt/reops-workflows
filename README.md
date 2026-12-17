@@ -87,6 +87,8 @@ Deployer et image med `nais/deploy` og venter til de nye podene er klare.
 | `ref`         | Commiten manifestet hentes fra. Standard er commiten som startet workflowen                                                                                                            |
 | `image`       | Image som skal deployes                                                                                                                                                                |
 
+Output: `deployed-at`, tidspunktet da rollouten var ferdig, i UTC som `YYYYMMDD-HHMMSS`.
+
 Kalleren må gi `contents: read` og `id-token: write`.
 
 `nais/deploy` v3 deployer med `nais apply`. Manifester med `apiVersion` sendes videre som de er, med `metadata.annotations`. Det er bare det nye Nais-formatet uten `apiVersion` som ikke støtter annotasjoner ([CLI-dokumentasjon](https://cli.nais.io/nais_apply.html)).
@@ -168,13 +170,15 @@ git push -f origin v1
 
 ## Release-tagger
 
-En release-tag er en annotert git-tag, `release-<tidspunkt>`, på en commit som er deployet til prod. Tag-meldingen er imaget som ble deployet.
+En release-tag er en annotert git-tag, `release-<tidspunkt>`, på en commit som er deployet til prod. Tidspunktet er når prod-deployen ble ferdig, og tag-meldingen er imaget som ble deployet.
 
-Release og rollback har en egen jobb, `tag-release`, som lager taggen etter at prod-deployen er ferdig. Refresh har ingen slik jobb, fordi den deployer samme commit på nytt. Den nyeste release-taggen peker derfor alltid på commiten som kjører i prod. Se [Tagger og images](docs/tagger-og-images.md) for et eksempel.
+Release og rollback har en egen jobb, `tag-release`, som lager taggen etter at prod-deployen er ferdig. Refresh har ingen slik jobb, fordi den deployer samme commit på nytt. Den nyeste release-taggen peker derfor alltid på commiten som kjører i prod.
+
+Taggen får tidspunktet fra deployen, ikke fra når `tag-release` kjører. Feiler `tag-release` og kjøres på nytt med "Re-run failed jobs" etter at en nyere release er tagget, havner taggen derfor bak den nyere i historikken, og refresh bygger fortsatt riktig commit. Se [Tagger og images](docs/tagger-og-images.md) for et eksempel.
 
 Flytene bruker tre composite actions i `.github/actions/`:
 
-- `tag-release` lager en release-tag på en commit, med imaget som tag-melding. Feiler hvis imaget ikke har digest. Brukes av release og rollback.
+- `tag-release` lager en release-tag på en commit, med imaget som tag-melding og deploy-tidspunktet i navnet. Feiler hvis imaget ikke har digest. Finnes taggen allerede på samme commit, gjør den ingenting. Brukes av release og rollback.
 - `find-newest-release` finner den nyeste release-taggen og commiten den peker på. Brukes av refresh.
 - `read-release-tag` leser commiten og imaget fra en valgt release-tag, og feiler hvis taggen mangler eller ikke har et image med digest. Brukes av rollback.
 

@@ -74,3 +74,4 @@ jobs:
         with:
           sha: ${{ needs.build.outputs.source-sha }}
           image: ${{ needs.build.outputs.image }}
+          deployed-at: ${{ needs.deploy-prod.outputs.deployed-at }}
