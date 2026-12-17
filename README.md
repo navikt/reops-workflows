@@ -196,18 +196,20 @@ actionlint kjenner ikke `$/` ennå, så de feilmeldingene må ignoreres:
 go run github.com/rhysd/actionlint/cmd/actionlint@latest -ignore 'is not following the format' -ignore 'because ref is missing' .github/workflows/*.yaml
 ```
 
-## Versjoner av actions
+## Actions er låst til commit-SHA
 
-Nais-actions refereres med full commit-SHA og versjonen som kommentar:
+Actions som ikke er våre egne, refereres med full commit-SHA og versjonen som kommentar:
 
 ```yaml
-uses: nais/deploy/actions/deploy@427e29c94d911626a023a76f402f6dcae1f840b7 # v3
+uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 ```
 
-Nais gjør det samme i for eksempel [`nais/docker-build-push`](https://github.com/nais/docker-build-push/blob/main/action.yml). Disse actionene logger inn i Nais (`id-token: write`) og deployer, så de skal ikke kunne endres uten at vi merker det. En versjonstag som `@v2` kan flyttes av den som eier actionen, mens en commit-SHA ikke kan endres ([GitHub-dokumentasjon](https://docs.github.com/en/actions/reference/security/secure-use#using-third-party-actions)).
+En versjonstag som `@v7` kan flyttes av den som eier actionen, slik at koden bak endres uten at vi merker det. En commit-SHA kan ikke endres ([GitHub-dokumentasjon](https://docs.github.com/en/actions/reference/security/secure-use#using-third-party-actions)).
 
-Når du legger til en ny Nais-action, slå opp commit-SHA-en for versjonen du vil bruke. Står det en linje som slutter på `^{}`, er det den SHA-en som er commiten:
+Dependabot oppdaterer SHA-en og versjonskommentaren sammen.
+
+Når du legger til en ny action, slå opp commit-SHA-en for versjonen du vil bruke. Står det en linje som slutter på `^{}`, er det den SHA-en som er commiten:
 
 ```bash
-git ls-remote --tags https://github.com/<eier>/<action> 'v2*'
+git ls-remote --tags https://github.com/<eier>/<action> 'v7*'
 ```
