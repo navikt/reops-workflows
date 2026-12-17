@@ -27,10 +27,6 @@ runs:
         IMAGE: ${{ inputs.image }}
         DEPLOYED_AT: ${{ inputs.deployed-at }}
       run: |
-        if [[ ! "$SHA" =~ ^[0-9a-f]{40}$ ]]; then
-          echo "::error::sha must be a full commit SHA: $SHA"
-          exit 1
-        fi
         # Rollback deploys the image in the tag message, so it must be pinned to a digest.
         if [[ ! "$IMAGE" =~ ^[^@[:space:]]+@sha256:[0-9a-f]{64}$ ]]; then
           echo "::error::Image has no digest: $IMAGE"
@@ -42,17 +38,7 @@ runs:
         fi
         TAG="release-$DEPLOYED_AT"
         echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-        # A rerun after the tag was pushed finds it already there. Accept it only if it records the same commit and image.
-        if git ls-remote --exit-code --tags origin "refs/tags/$TAG" > /dev/null; then
-          git fetch --quiet --depth=1 origin "refs/tags/$TAG:refs/tags/$TAG"
-          if [ "$(git rev-parse "$TAG^{commit}")" = "$SHA" ] \
-            && [ "$(git tag --list "$TAG" --format="%(contents:subject)")" = "$IMAGE" ]; then
-            echo "$TAG already records $SHA and $IMAGE"
-            exit 0
-          fi
-          echo "::error::$TAG already exists for another commit or image"
-          exit 1
-        fi
+        # git push refuses to overwrite an existing tag, so a rerun after the tag was pushed fails without changing it.
         git config user.name "github-actions[bot]"
         git config user.email "github-actions[bot]@users.noreply.github.com"
         git fetch --quiet --depth=1 origin "$SHA"
