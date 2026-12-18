@@ -1,7 +1,7 @@
 name: Roll back
 
 # Redeploys the exact image recorded in a release tag to prod.
-# The deploy creates a new release tag, so the nightly refresh keeps the rolled-back code.
+# After the deploy, the commit is tagged again, so the nightly refresh keeps the rolled-back code.
 # For apps where dev should be rolled back too, use rollback-dev-prod.yaml.
 # Callers take the tag as a workflow_dispatch input and own the concurrency group.
 on:
@@ -27,7 +27,7 @@ jobs:
       sha: ${{ steps.release.outputs.sha }}
       image: ${{ steps.release.outputs.image }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - id: release
         uses: $/.github/actions/read-release-tag
         with:
@@ -38,11 +38,25 @@ jobs:
     needs: resolve
     uses: $/.github/workflows/deploy.yaml
     permissions:
-      contents: write
+      contents: read
       id-token: write
     with:
       cluster: prod-gcp
       manifest: ${{ inputs.prod-manifest }}
       ref: ${{ needs.resolve.outputs.sha }}
       image: ${{ needs.resolve.outputs.image }}
-      source-sha: ${{ needs.resolve.outputs.sha }}
+
+  tag-release:
+    name: Tag release
+    needs: [resolve, deploy-prod]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: $/.github/actions/tag-release
+        with:
+          sha: ${{ needs.resolve.outputs.sha }}
+          image: ${{ needs.resolve.outputs.image }}
+          deployed-at: ${{ needs.deploy-prod.outputs.deployed-at }}

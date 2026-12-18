@@ -34,11 +34,16 @@ jobs:
     name: Build image
     runs-on: ${{ inputs.runner }}
     timeout-minutes: 60
+    # Caps the token even if a caller grants more. id-token is for the registry login, packages for private dependencies.
+    permissions:
+      contents: read
+      packages: read
+      id-token: write
     outputs:
       image: ${{ steps.build.outputs.image }}
       source-sha: ${{ steps.source.outputs.sha }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false

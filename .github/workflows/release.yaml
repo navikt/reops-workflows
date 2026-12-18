@@ -1,7 +1,7 @@
 name: Release
 
 # Builds the triggering commit and deploys the image to prod.
-# The prod deploy tags the commit as release-<timestamp>, which refresh and rollback read.
+# After the prod deploy, the commit is tagged release-<timestamp>, which refresh and rollback read.
 # For apps where dev should get every release before prod, use release-dev-prod.yaml.
 # Callers run CI before this workflow and own the concurrency group.
 on:
@@ -36,11 +36,25 @@ jobs:
     needs: build
     uses: $/.github/workflows/deploy.yaml
     permissions:
-      contents: write
+      contents: read
       id-token: write
     with:
       cluster: prod-gcp
       manifest: ${{ inputs.prod-manifest }}
       ref: ${{ needs.build.outputs.source-sha }}
       image: ${{ needs.build.outputs.image }}
-      source-sha: ${{ needs.build.outputs.source-sha }}
+
+  tag-release:
+    name: Tag release
+    needs: [build, deploy-prod]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: $/.github/actions/tag-release
+        with:
+          sha: ${{ needs.build.outputs.source-sha }}
+          image: ${{ needs.build.outputs.image }}
+          deployed-at: ${{ needs.deploy-prod.outputs.deployed-at }}

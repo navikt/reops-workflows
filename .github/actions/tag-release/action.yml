@@ -1,0 +1,47 @@
+name: Tag release
+description: >-
+  Creates a release tag, release-<deployed-at>, on a commit that has been deployed to prod.
+  The tag message is the deployed image, which rollback reads.
+  Expects the repository to be checked out with a token that has contents: write.
+inputs:
+  sha:
+    description: Commit that was deployed
+    required: true
+  image:
+    description: Deployed image, with digest
+    required: true
+  deployed-at:
+    description: When the deploy finished, the deployed-at output from deploy.yaml
+    required: true
+outputs:
+  tag:
+    description: The created tag
+    value: ${{ steps.tag.outputs.tag }}
+runs:
+  using: composite
+  steps:
+    - id: tag
+      shell: bash
+      env:
+        SHA: ${{ inputs.sha }}
+        IMAGE: ${{ inputs.image }}
+        DEPLOYED_AT: ${{ inputs.deployed-at }}
+      run: |
+        # Rollback deploys the image in the tag message, so it must be pinned to a digest.
+        if [[ ! "$IMAGE" =~ ^[^@[:space:]]+@sha256:[0-9a-f]{64}$ ]]; then
+          echo "::error::Image has no digest: $IMAGE"
+          exit 1
+        fi
+        if [[ ! "$DEPLOYED_AT" =~ ^[0-9]{8}-[0-9]{6}$ ]]; then
+          echo "::error::deployed-at must be YYYYMMDD-HHMMSS: $DEPLOYED_AT"
+          exit 1
+        fi
+        TAG="release-$DEPLOYED_AT"
+        echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+        # git push refuses to overwrite an existing tag, so a rerun after the tag was pushed fails without changing it.
+        git config user.name "github-actions[bot]"
+        git config user.email "github-actions[bot]@users.noreply.github.com"
+        git fetch --quiet --depth=1 origin "$SHA"
+        git tag -a "$TAG" "$SHA" -m "$IMAGE"
+        git push --quiet origin "refs/tags/$TAG"
+        echo "Tagged $SHA as $TAG"

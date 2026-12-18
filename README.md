@@ -15,7 +15,7 @@ Repoet må være offentlig. Offentlige repoer, som `innblikk-frontend`, kan bare
 
 ### `release.yaml` og `release-dev-prod.yaml`
 
-Bygger commiten som startet workflowen, deployer imaget og lager en release-tag ved deploy til prod. Kalleren kjører CI før denne.
+Bygger commiten som startet workflowen og deployer imaget. Etter deploy til prod lages en [release-tag](#release-tagger) på commiten. Kalleren kjører CI før denne.
 
 `release.yaml` deployer bare til prod. Bruk den når dev brukes til å teste brancher, slik at en merge ikke overskriver det som testes. `release-dev-prod.yaml` deployer det samme imaget til dev og så prod, så dev blir en sjekk før prod.
 
@@ -45,7 +45,7 @@ Kalleren må gi `contents: read`, `packages: read` og `id-token: write`.
 
 ### `rollback.yaml` og `rollback-dev-prod.yaml`
 
-Deployer imaget i en valgt release-tag på nytt. Prod-deployen lager en ny release-tag, slik at nattlig refresh bygger koden det ble rullet tilbake til.
+Deployer imaget i en valgt release-tag på nytt. Etter deploy til prod lages en ny release-tag på samme commit, slik at nattlig refresh bygger koden det ble rullet tilbake til.
 
 `rollback.yaml` deployer bare til prod. `rollback-dev-prod.yaml` deployer til dev og prod samtidig, så en feil i dev stopper ikke rollback av prod.
 
@@ -86,15 +86,12 @@ Deployer et image med `nais/deploy` og venter til de nye podene er klare.
 | `manifest`    | Sti til Nais-manifestet                                                                                                                                                                |
 | `ref`         | Commiten manifestet hentes fra. Standard er commiten som startet workflowen                                                                                                            |
 | `image`       | Image som skal deployes                                                                                                                                                                |
-| `source-sha`  | Commiten imaget er bygget fra. Settes den ved deploy til `prod-gcp`, lages en release-tag                                                                                              |
 
-En release-tag er en annotert git-tag, `release-<tidspunkt>`, på en commit som er deployet til prod. Tag-meldingen er imaget som ble deployet. `deploy.yaml` lager taggen etter en vellykket deploy til `prod-gcp`, når kalleren sender `source-sha`.
+Output: `deployed-at`, tidspunktet da rollouten var ferdig, i UTC som `YYYYMMDD-HHMMSS`.
 
-Release og rollback sender `source-sha` og får en tag. Nattlig ombygging deployer samme commit på nytt med et nytt image, så den sender ikke `source-sha` og får ingen tag. Den nyeste release-taggen peker derfor alltid på commiten som kjører i prod. Se [Tagger og images](docs/tagger-og-images.md) for et eksempel.
+Kalleren må gi `contents: read` og `id-token: write`.
 
-Kalleren må gi `id-token: write`, og `contents: write` ved deploy til `prod-gcp`.
-
-`nais/deploy` v3 deployer med `nais apply`, som ignorerer `metadata.annotations` i manifestet ([CLI-dokumentasjon](https://cli.nais.io/nais_apply.html)). Deployen feiler ikke, men annotasjonene blir ikke brukt. Har manifestet annotasjoner, finn en annen løsning før appen tar i bruk `deploy.yaml`.
+`nais/deploy` v3 deployer med `nais apply`. Manifester med `apiVersion` sendes videre som de er, med `metadata.annotations`. Det er bare det nye Nais-formatet uten `apiVersion` som ikke støtter annotasjoner ([CLI-dokumentasjon](https://cli.nais.io/nais_apply.html)).
 
 ## Bruk
 
@@ -160,7 +157,7 @@ jobs:
 
 ## Versjonering
 
-Applikasjonene bruker `@v1`. Taggen `v1` flyttes til nyeste kompatible versjon, så endringer når alle applikasjonene uten en PR i hvert repo. Lag en ny hovedversjon (`v2`) ved endringer som krever endringer hos kallerne.
+Applikasjonene bruker `@v1`. Taggen `v1` flyttes til nyeste kompatible versjon, så endringer når alle applikasjonene uten en PR i hvert repo. Lag en ny hovedversjon (`v2`) ved endringer som krever endringer hos kallerne. Fjerner vi noe som ingen kallere bruker lenger, holder det med en ny `v1.x`.
 
 Etter at en endring er merget til `main`:
 
@@ -171,14 +168,21 @@ git push origin v1.3.0
 git push -f origin v1
 ```
 
-## Actions for release-tagger
+## Release-tagger
 
-Flytene leser release-tagger med to composite actions i `.github/actions/`:
+En release-tag er en annotert git-tag, `release-<tidspunkt>`, på en commit som er deployet til prod. Tidspunktet er når prod-deployen ble ferdig, og tag-meldingen er imaget som ble deployet.
 
+Release og rollback har en egen jobb, `tag-release`, som lager taggen etter at prod-deployen er ferdig. Refresh har ingen slik jobb, fordi den deployer samme commit på nytt. Den nyeste release-taggen peker derfor alltid på commiten som kjører i prod.
+
+Taggen får tidspunktet fra deployen, ikke fra når `tag-release` kjører. Feiler `tag-release` og kjøres på nytt med "Re-run failed jobs" etter at en nyere release er tagget, havner taggen derfor bak den nyere i historikken, og refresh bygger fortsatt riktig commit. Se [Tagger og images](docs/tagger-og-images.md) for et eksempel.
+
+Flytene bruker tre composite actions i `.github/actions/`:
+
+- `tag-release` lager en release-tag på en commit, med imaget som tag-melding og deploy-tidspunktet i navnet. Feiler hvis imaget ikke har digest. Finnes taggen allerede, feiler den uten å endre den. Det skjer bare hvis en vellykket tag-jobb kjøres på nytt, og er ufarlig. Brukes av release og rollback.
 - `find-newest-release` finner den nyeste release-taggen og commiten den peker på. Brukes av refresh.
 - `read-release-tag` leser commiten og imaget fra en valgt release-tag, og feiler hvis taggen mangler eller ikke har et image med digest. Brukes av rollback.
 
-Begge forutsetter at repoet er sjekket ut. De er laget for flytene, ikke for å brukes direkte fra applikasjonene.
+Alle forutsetter at repoet er sjekket ut. De er laget for flytene, ikke for å brukes direkte fra applikasjonene.
 
 ## Flytene bruker `$/`
 
@@ -192,18 +196,20 @@ actionlint kjenner ikke `$/` ennå, så de feilmeldingene må ignoreres:
 go run github.com/rhysd/actionlint/cmd/actionlint@latest -ignore 'is not following the format' -ignore 'because ref is missing' .github/workflows/*.yaml
 ```
 
-## Versjoner av actions
+## Actions er låst til commit-SHA
 
-Nais-actions refereres med full commit-SHA og versjonen som kommentar:
+Actions som ikke er våre egne, refereres med full commit-SHA og versjonen som kommentar:
 
 ```yaml
-uses: nais/deploy/actions/deploy@427e29c94d911626a023a76f402f6dcae1f840b7 # v3
+uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 ```
 
-Nais gjør det samme i for eksempel [`nais/docker-build-push`](https://github.com/nais/docker-build-push/blob/main/action.yml). Disse actionene logger inn i Nais (`id-token: write`) og deployer, så de skal ikke kunne endres uten at vi merker det. En versjonstag som `@v2` kan flyttes av den som eier actionen, mens en commit-SHA ikke kan endres ([GitHub-dokumentasjon](https://docs.github.com/en/actions/reference/security/secure-use#using-third-party-actions)).
+En versjonstag som `@v7` kan flyttes av den som eier actionen, slik at koden bak endres uten at vi merker det. En commit-SHA kan ikke endres ([GitHub-dokumentasjon](https://docs.github.com/en/actions/reference/security/secure-use#using-third-party-actions)).
 
-Når du legger til en ny Nais-action, slå opp commit-SHA-en for versjonen du vil bruke. Står det en linje som slutter på `^{}`, er det den SHA-en som er commiten:
+Dependabot oppdaterer SHA-en og versjonskommentaren sammen.
+
+Når du legger til en ny action, slå opp commit-SHA-en for versjonen du vil bruke. Står det en linje som slutter på `^{}`, er det den SHA-en som er commiten:
 
 ```bash
-git ls-remote --tags https://github.com/<eier>/<action> 'v2*'
+git ls-remote --tags https://github.com/<eier>/<action> 'v7*'
 ```

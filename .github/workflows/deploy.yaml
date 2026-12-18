@@ -10,21 +10,21 @@ on:
       environment:
         description: GitHub environment for protection rules and deployment history. Defaults to the cluster name.
         type: string
-        default: ''
+        default: ""
       manifest:
         type: string
         required: true
       ref:
         description: Commit to read the manifest from. Defaults to the triggering commit.
         type: string
-        default: ''
+        default: ""
       image:
         type: string
         required: true
-      source-sha:
-        description: Commit the image was built from. When set, a production deploy is tagged as a release.
-        type: string
-        default: ''
+    outputs:
+      deployed-at:
+        description: When the rollout finished, in UTC as YYYYMMDD-HHMMSS
+        value: ${{ jobs.deploy.outputs.deployed-at }}
 
 jobs:
   deploy:
@@ -32,10 +32,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: ${{ inputs.environment || inputs.cluster }}
+    # Caps the token even if a caller grants more. id-token is for the Nais deploy.
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      deployed-at: ${{ steps.done.outputs.deployed-at }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref }}
+          persist-credentials: false
 
       # Waits until the new pods are ready, and fails if the rollout does not succeed.
       - name: Deploy
@@ -45,18 +52,10 @@ jobs:
           RESOURCE: ${{ inputs.manifest }}
           VAR: image=${{ inputs.image }}
 
-      # A release tag is an annotated git tag on the commit that was just deployed to prod,
-      # with the deployed image as the tag message. Release and rollback pass source-sha and get a tag.
-      # Refresh deploys the same commit again with a rebuilt image, so it leaves out source-sha and gets no tag.
-      - name: Tag release
-        if: inputs.cluster == 'prod-gcp' && inputs.source-sha != ''
-        env:
-          SOURCE_SHA: ${{ inputs.source-sha }}
-          IMAGE: ${{ inputs.image }}
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git fetch --depth=1 origin "$SOURCE_SHA"
-          TAG="release-$(date -u +%Y%m%d-%H%M%S)"
-          git tag -a "$TAG" "$SOURCE_SHA" -m "$IMAGE"
-          git push origin "$TAG"
+      # Records when the deploy finished, for callers that create a release tag.
+      # Setting the time here instead of in the tag-release job ensures that if
+      # that job fails and is rerun, it doesn't tag an outdated release with a
+      # newer time. A newer release could have been deployed in the meantime.
+      - name: Record deploy time
+        id: done
+        run: echo "deployed-at=$(date -u +%Y%m%d-%H%M%S)" >> "$GITHUB_OUTPUT"
